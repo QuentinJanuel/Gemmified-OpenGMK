@@ -26,3 +26,23 @@ test("declines a GameMaker Studio game, whose .exe is the Studio runner", async 
 test("declines a game with no executable", async () => {
   assert.equal(await plugin.accepts(index("readme.txt")), null);
 });
+
+test("declines a Studio runner with no data beside it (YYC), by its own sections", async () => {
+  // A PE with one section at 0x200; Studio's marks after the sections (GM8 game data) don't count.
+  const pe = (inside, after = "") => {
+    const bytes = new Uint8Array(0x400 + after.length);
+    const view = new DataView(bytes.buffer);
+    bytes.set([0x4d, 0x5a]);
+    view.setUint32(0x3c, 0x40, true);
+    view.setUint16(0x46, 1, true); // one section
+    view.setUint32(0x40 + 24 + 16, 0x200, true); // its raw size
+    view.setUint32(0x40 + 24 + 20, 0x200, true); // its raw pointer
+    bytes.set(new TextEncoder().encode(inside), 0x200);
+    bytes.set(new TextEncoder().encode(after), 0x400);
+    return bytes;
+  };
+  const game = (bytes) => ({ files: [{ path: "Game.exe", size: bytes.length, read: async () => bytes }] });
+  assert.equal(await plugin.accepts(game(pe("options.ini\0audiogroup"))), null);
+  assert.equal((await plugin.accepts(game(pe("options.ini"))))?.entry, "Game.exe");
+  assert.equal((await plugin.accepts(game(pe("", "options.ini audiogroup"))))?.entry, "Game.exe");
+});
