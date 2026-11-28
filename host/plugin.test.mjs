@@ -46,3 +46,9 @@ test("declines a Studio runner with no data beside it (YYC), by its own sections
   assert.equal((await plugin.accepts(game(pe("options.ini"))))?.entry, "Game.exe");
   assert.equal((await plugin.accepts(game(pe("", "options.ini audiogroup"))))?.entry, "Game.exe");
 });
+
+test("takes an .exe it cannot read yet: a host listing a game before downloading it", async () => {
+  const unread = () => Promise.reject(new Error("file bytes are not available before download"));
+  const listed = { files: [{ path: "Game.exe", size: 1, read: unread, readRange: unread }] };
+  assert.equal((await plugin.accepts(listed))?.entry, "Game.exe");
+});
