@@ -48,7 +48,8 @@ export default {
   async accepts(files) {
     if (files.files.some((file) => STUDIO_DATA_RE.test(file.path))) return null;
     const entry = files.files.find((file) => EXE_RE.test(file.path));
-    if (!entry || (await isStudioRunner(entry))) return null;
+    // A host may list a game before it has its bytes, and reading then fails: that is doubt, not a no.
+    if (!entry || (await isStudioRunner(entry).catch(() => false))) return null;
     return { confidence: "probable", entry: entry.path };
   },
 
