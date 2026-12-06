@@ -512,7 +512,7 @@ dependencies = [
 [[package]]
 name = "gm8exe"
 version = "0.2.0"
-source = "git+https://github.com/QuentinJanuel/gm8-lib?rev=6b4ca316b8c69eafdc0d7f99397367b1286d9d18#6b4ca316b8c69eafdc0d7f99397367b1286d9d18"
+source = "git+https://github.com/QuentinJanuel/gm8-lib?rev=ec694150c99a69ccb5c3445cb8dc85210361df8d#ec694150c99a69ccb5c3445cb8dc85210361df8d"
 dependencies = [
  "byteorder",
  "flate2",
@@ -524,7 +524,7 @@ dependencies = [
 [[package]]
 name = "gml-parser"
 version = "0.2.0"
-source = "git+https://github.com/QuentinJanuel/gm8-lib?rev=6b4ca316b8c69eafdc0d7f99397367b1286d9d18#6b4ca316b8c69eafdc0d7f99397367b1286d9d18"
+source = "git+https://github.com/QuentinJanuel/gm8-lib?rev=ec694150c99a69ccb5c3445cb8dc85210361df8d#ec694150c99a69ccb5c3445cb8dc85210361df8d"
 dependencies = [
  "serde",
 ]

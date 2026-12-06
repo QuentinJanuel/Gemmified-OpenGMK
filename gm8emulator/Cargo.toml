@@ -32,11 +32,11 @@ getopts = "0.2"
 getrandom = "0.2"  # 0.3.4
 glob = "0.3"
 # gm8exe and gml-parser live in gm8-lib, the GameMaker 8 format library.
-gm8exe = { git = "https://github.com/QuentinJanuel/gm8-lib", rev = "6b4ca316b8c69eafdc0d7f99397367b1286d9d18" }
+gm8exe = { git = "https://github.com/QuentinJanuel/gm8-lib", rev = "ec694150c99a69ccb5c3445cb8dc85210361df8d" }
 # Direct3D 9 shader bytecode -> GLSL ES, for GM8.2's `shader_*` family. Pure Rust and dependency
 # free, which is what lets it build for wasm32.
 sm3 = { path = "../sm3" }
-gml-parser = { git = "https://github.com/QuentinJanuel/gm8-lib", rev = "6b4ca316b8c69eafdc0d7f99397367b1286d9d18", features = ["runner-serde-derives"] }
+gml-parser = { git = "https://github.com/QuentinJanuel/gm8-lib", rev = "ec694150c99a69ccb5c3445cb8dc85210361df8d", features = ["runner-serde-derives"] }
 hex = "0.4"
 image = { version = "0.25.6", features = ["bmp", "gif", "ico", "jpeg", "png", "tga", "tiff"], default-features = false }
 imgui = { version = "0.12", features = ["tables-api"], optional = true }
