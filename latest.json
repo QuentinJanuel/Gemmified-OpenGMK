@@ -1,0 +1,11 @@
+{
+  "id": "opengmk-input-test",
+  "latest": "0.2.10-input-test.1",
+  "versions": {
+    "0.2.10-input-test.1": {
+      "url": "https://raw.githubusercontent.com/QuentinJanuel/Gemmified-OpenGMK/input-test-feed/0.2.10-input-test.1/opengmk-input-test-0.2.10-input-test.1.zip",
+      "sha256": "328776c4174a89dbcbd47d8f81048e1a21c2b5ecd10b29b15ad57b82df2426f9"
+    }
+  },
+  "icon": "https://raw.githubusercontent.com/QuentinJanuel/Gemmified-OpenGMK/input-test-feed/icon.png"
+}
