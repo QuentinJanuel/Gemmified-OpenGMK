@@ -383,17 +383,39 @@ pub(crate) fn key_from_code(code: &str) -> Option<Key> {
 // next `poll_events` reads the queue.
 
 use super::event::Event;
-use std::{cell::RefCell, collections::VecDeque};
+use std::{
+    cell::{Cell, RefCell},
+    collections::VecDeque,
+};
 use wasm_bindgen::JsValue;
 
 thread_local! {
-    static PUSHED: RefCell<VecDeque<Event>> = const { RefCell::new(VecDeque::new()) };
+    /// Each event with the host's `time` for it, when the host sent one.
+    static PUSHED: RefCell<VecDeque<(Option<f64>, Event)>> = const { RefCell::new(VecDeque::new()) };
+    static STEP_END: Cell<Option<f64>> = const { Cell::new(None) };
 }
 
-/// Everything pushed since the last call, oldest first. `Window::poll_events` is the only caller:
-/// draining on the pull is what replicates ramen's "one batch per frame" contract.
+/// Where the step about to poll ends on the host's clock (the timebase of `step(now)`). A step that
+/// runs late, or one of several run back to back in one callback, then hears only what happened in
+/// its own slot -- so a tap lasts the steps it was held for, at any display refresh rate.
+pub(crate) fn set_step_end(time: f64) {
+    STEP_END.with(|end| end.set(Some(time)));
+}
+
+/// Everything pushed so far that is due by the current step's end, oldest first. An event stamped
+/// at or after that end waits for a later step, and so does everything behind it, so order holds.
+/// An unstamped event is always due. `Window::poll_events` is the only caller: draining on the pull
+/// is what replicates ramen's "one batch per frame" contract.
 pub(crate) fn take_pushed() -> Vec<Event> {
-    PUSHED.with(|queue| queue.borrow_mut().drain(..).collect())
+    let end = STEP_END.with(Cell::get);
+    PUSHED.with(|queue| {
+        let mut queue = queue.borrow_mut();
+        // A stamp a second or more past the step is on some other clock: taken, not held forever.
+        let later =
+            |time: Option<f64>| matches!((time, end), (Some(time), Some(end)) if time >= end && time < end + 1000.0);
+        let due = queue.iter().position(|(time, _)| later(*time)).unwrap_or(queue.len());
+        queue.drain(..due).map(|(_, event)| event).collect()
+    })
 }
 
 /// Drops anything queued but never read. Called when a game is constructed, so a key pushed at the
@@ -402,8 +424,8 @@ pub(crate) fn clear_pushed() {
     PUSHED.with(|queue| queue.borrow_mut().clear());
 }
 
-fn enqueue(event: Event) {
-    PUSHED.with(|queue| queue.borrow_mut().push_back(event));
+fn enqueue(time: Option<f64>, event: Event) {
+    PUSHED.with(|queue| queue.borrow_mut().push_back((time, event)));
 }
 
 fn field(input: &JsValue, key: &str) -> JsValue {
@@ -433,6 +455,7 @@ fn button(input: &JsValue) -> Option<MouseButton> {
 /// caller reports rather than failing the frame over.
 pub(crate) fn push_from_host(input: &JsValue) -> bool {
     let Some(kind) = field(input, "kind").as_string() else { return false };
+    let enqueue = |event| enqueue(field(input, "time").as_f64(), event);
     match kind.as_str() {
         "key-down" | "key-up" => {
             let Some(code) = field(input, "code").as_string() else { return false };
@@ -470,4 +493,88 @@ pub(crate) fn push_from_host(input: &JsValue) -> bool {
         _ => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::input::{Input, ramen2vk};
+
+    const DOWN: Event = Event::KeyboardDown(Key::Z);
+    const UP: Event = Event::KeyboardUp(Key::Z);
+
+    /// Runs one step per slot end, as `WasmGame::step` hands them out, and reports what a game sees
+    /// of the key in each step: (pressed, held, released).
+    fn run(events: &[(Option<f64>, Event)], ends: &[f64]) -> Vec<(bool, bool, bool)> {
+        clear_pushed();
+        events.iter().for_each(|&(time, event)| enqueue(time, event));
+        let (vk, mut input) = (ramen2vk(Key::Z), Input::new());
+        let seen = ends
+            .iter()
+            .map(|&end| {
+                set_step_end(end);
+                for event in take_pushed() {
+                    match event {
+                        Event::KeyboardDown(key) => input.button_press(ramen2vk(key), true),
+                        Event::KeyboardUp(key) => input.button_release(ramen2vk(key), true),
+                        _ => (),
+                    }
+                }
+                let seen =
+                    (input.keyboard_check_pressed(vk), input.keyboard_check(vk), input.keyboard_check_released(vk));
+                input.step();
+                seen
+            })
+            .collect();
+        STEP_END.with(|end| end.set(None));
+        seen
+    }
+
+    const NONE: (bool, bool, bool) = (false, false, false);
+
+    #[test]
+    fn a_tap_inside_one_slot_is_pressed_and_released_in_that_step() {
+        assert_eq!(run(&[(Some(25.0), DOWN), (Some(35.0), UP)], &[20.0, 40.0, 60.0]), [
+            NONE,
+            (true, false, true),
+            NONE
+        ]);
+    }
+
+    #[test]
+    fn a_tap_one_step_long_is_held_for_exactly_one_step() {
+        assert_eq!(run(&[(Some(25.0), DOWN), (Some(45.0), UP)], &[20.0, 40.0, 60.0, 80.0]), [
+            NONE,
+            (true, true, false),
+            (false, false, true),
+            NONE
+        ]);
+    }
+
+    /// Two steps owed in one callback (ends 40 and 60): the key went down between them.
+    #[test]
+    fn an_event_between_two_owed_steps_waits_for_the_second() {
+        assert_eq!(run(&[(Some(50.0), DOWN)], &[40.0, 60.0]), [NONE, (true, true, false)]);
+    }
+
+    #[test]
+    fn a_held_key_stays_held_across_slots() {
+        assert_eq!(run(&[(Some(5.0), DOWN), (Some(75.0), UP)], &[20.0, 40.0, 60.0, 80.0]), [
+            (true, true, false),
+            (false, true, false),
+            (false, true, false),
+            (false, false, true)
+        ]);
+    }
+
+    #[test]
+    fn unstamped_events_are_due_at_once_but_never_overtake() {
+        assert_eq!(run(&[(None, DOWN), (None, UP)], &[20.0, 40.0]), [(true, false, true), NONE]);
+        assert_eq!(run(&[(Some(50.0), DOWN), (None, UP)], &[40.0, 60.0]), [NONE, (true, false, true)]);
+    }
+
+    #[test]
+    fn a_stamp_on_another_clock_is_not_held_forever() {
+        assert_eq!(run(&[(Some(1.7e12), DOWN)], &[20.0]), [(true, true, false)]);
+    }
 }

@@ -234,6 +234,8 @@ impl WasmGame {
             }
             self.game.frame_counter += 1;
 
+            // This step's slot ends where the time still owed after it begins.
+            crate::window::input::set_step_end(now_ms - self.acc_ns / 1_000_000.0);
             self.game.process_window_events();
             if let Err(e) = self.game.frame() {
                 log_error(&format!("runtime error: {}", e));
