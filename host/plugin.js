@@ -29,7 +29,7 @@ async function isStudioRunner(file) {
 }
 
 export default {
-  id: "opengmk",
+  id: "opengmk-input-test",
   apiVersion: 5,
   capabilities: {
     // The audio-cache knobs. The defaults are the conservative ones; a host that knows its device says.

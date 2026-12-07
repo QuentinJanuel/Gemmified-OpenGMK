@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import plugin from "../host/plugin.js";
 
 /** Where tagged builds are published; the SoundFont sits beside each zip rather than in it. */
-const PUBLISHED = "https://gemmified-opengmk.dappermink.me";
+const PUBLISHED = "https://raw.githubusercontent.com/QuentinJanuel/Gemmified-OpenGMK/input-test-feed";
 const SOUNDFONT = "GeneralUser-GS.sf2";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -14,7 +14,7 @@ const manifest = {
   version,
   apiVersion: plugin.apiVersion,
   entry: "host.js",
-  name: "OpenGMK",
+  name: "OpenGMK (input test)",
   formats: ["gm8"],
   description:
     "Runs GameMaker 8 games in the browser, on a WebAssembly build of OpenGMK, a GameMaker 8 emulator in Rust.",
